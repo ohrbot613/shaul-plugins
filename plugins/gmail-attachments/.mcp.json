@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "gmail-attachments": {
+      "command": "/Users/shual/miniconda3/bin/python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/server.py"]
+    }
+  }
+}

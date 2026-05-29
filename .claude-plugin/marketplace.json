@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "shaul-plugins",
+  "description": "Shaul's local plugins for Claude Code and Cowork desktop",
+  "owner": {
+    "name": "Shaul"
+  },
+  "plugins": [
+    {
+      "name": "gmail-attachments",
+      "description": "Search Gmail and download attachments to disk. Reuses Hermes' Google OAuth token. Use when an agent needs to access the contents of a file (PDF, spreadsheet, CV, invoice) that arrived as an email attachment.",
+      "author": {
+        "name": "Shaul"
+      },
+      "category": "productivity",
+      "source": "./plugins/gmail-attachments"
+    }
+  ]
+}
