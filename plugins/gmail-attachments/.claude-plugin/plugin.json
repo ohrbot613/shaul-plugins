@@ -1,9 +1,7 @@
 {
   "name": "gmail-attachments",
-  "version": "0.1.0",
-  "description": "Search Gmail and download file attachments (PDFs, spreadsheets, images, docs) to disk so other skills can read them",
-  "author": {
-    "name": "Shaul"
-  },
-  "keywords": ["gmail", "email", "attachments", "cv", "resume", "invoice"]
+  "version": "0.2.0",
+  "description": "Search Gmail and download file attachments (PDFs, spreadsheets, images, docs) to disk so other skills can read them. Reuses an existing Google OAuth token or runs its own one-time setup flow.",
+  "keywords": ["gmail", "email", "attachments", "cv", "resume", "invoice", "google"],
+  "license": "MIT"
 }

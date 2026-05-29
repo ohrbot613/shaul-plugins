@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Gmail attachments MCP server.
 
-Exposes three tools so Cowork can find and download Gmail attachments:
+Exposes three tools so Claude (Cowork or Claude Code) can find and download
+Gmail attachments:
   - search_messages_with_attachments(query, limit)
   - list_attachments(message_id)
-  - download_attachment(message_id, attachment_id_or_filename, out_dir)
+  - download_attachment(message_id, only, out_dir)
 
-Auth: reuses the Google OAuth token already authorized for Hermes at
-~/.hermes/google_token.json (same Mac, same user). Required scope:
-gmail.readonly.
+Authentication: the plugin needs a Google OAuth token with at least the
+gmail.readonly scope. It looks for one in this order:
+
+  1. $GMAIL_ATTACHMENTS_TOKEN — explicit path override
+  2. ~/.config/gmail-attachments/token.json — the plugin's own location;
+     created by running scripts/setup_auth.py once per user
+  3. ~/.hermes/google_token.json — fallback if the user runs Hermes
+     (https://github.com/...) and already authorized Google there
 
 Downloads land in ~/Downloads/gmail-attachments/ by default. Tools return
 local file paths — the calling Claude reads files from disk rather than
@@ -18,8 +24,8 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,24 +35,48 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from mcp.server.fastmcp import FastMCP
 
-TOKEN_PATH = Path.home() / ".hermes" / "google_token.json"
 DEFAULT_OUT = Path.home() / "Downloads" / "gmail-attachments"
 REQUIRED_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+PLUGIN_TOKEN = Path.home() / ".config" / "gmail-attachments" / "token.json"
+HERMES_TOKEN = Path.home() / ".hermes" / "google_token.json"
 
 mcp = FastMCP("gmail-attachments")
 
 
+def _find_token() -> Path:
+    """Return the path to a usable Google token, or raise with setup help."""
+    override = os.environ.get("GMAIL_ATTACHMENTS_TOKEN")
+    candidates: list[Path] = []
+    if override:
+        candidates.append(Path(override).expanduser())
+    candidates.append(PLUGIN_TOKEN)
+    candidates.append(HERMES_TOKEN)
+    for p in candidates:
+        if p.exists():
+            return p
+    tried = "\n  ".join(str(p) for p in candidates)
+    raise RuntimeError(
+        "No Google OAuth token found. Looked in:\n  "
+        + tried
+        + "\n\nFix one of these:\n"
+        "  1. Run scripts/setup_auth.py (in this plugin) to do a one-time\n"
+        "     OAuth flow and save a token to ~/.config/gmail-attachments/token.json.\n"
+        "  2. Set GMAIL_ATTACHMENTS_TOKEN=/path/to/token.json if you already\n"
+        "     have a Google token JSON file elsewhere.\n"
+        "  3. Install Hermes and authorize its Google integration (this plugin\n"
+        "     will then reuse ~/.hermes/google_token.json automatically)."
+    )
+
+
 def _service():
-    if not TOKEN_PATH.exists():
+    token_path = _find_token()
+    info = json.loads(token_path.read_text())
+    scopes = info.get("scopes") or []
+    if REQUIRED_SCOPE not in scopes:
         raise RuntimeError(
-            f"{TOKEN_PATH} not found. This plugin reuses the Google OAuth "
-            "token authorized by Hermes. Run Hermes Google auth setup first."
-        )
-    info = json.loads(TOKEN_PATH.read_text())
-    if REQUIRED_SCOPE not in info.get("scopes", []):
-        raise RuntimeError(
-            f"Hermes Google token lacks required scope {REQUIRED_SCOPE}. "
-            "Re-authorize Hermes with gmail.readonly."
+            f"Token at {token_path} lacks required scope {REQUIRED_SCOPE}.\n"
+            f"Current scopes: {scopes}\n"
+            "Re-authorize with gmail.readonly (run scripts/setup_auth.py)."
         )
     creds = Credentials.from_authorized_user_info(info)
     if creds.expired and creds.refresh_token:
@@ -54,7 +84,11 @@ def _service():
         info["token"] = creds.token
         if creds.expiry:
             info["expiry"] = creds.expiry.isoformat() + "Z"
-        TOKEN_PATH.write_text(json.dumps(info, indent=2))
+        try:
+            token_path.write_text(json.dumps(info, indent=2))
+        except OSError:
+            # token file may be read-only (e.g. system-managed); silently skip
+            pass
     return build("gmail", "v1", credentials=creds, cache_discovery=False)
 
 

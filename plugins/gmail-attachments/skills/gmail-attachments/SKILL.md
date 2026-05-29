@@ -11,7 +11,7 @@ description: >
   ~/Downloads/gmail-attachments/ by default and returns local paths so
   downstream skills (xlsx, pdf, docx, etc.) can read them.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # gmail-attachments
@@ -78,11 +78,15 @@ Hand each returned `path` to the right downstream tool:
 
 ## Failure modes
 
-- **"`google_token.json` not found"** — Hermes hasn't authorized Google on
-  this Mac. Tell the user to run Hermes Google auth setup; this plugin reuses
-  that token rather than running its own OAuth flow.
-- **"token lacks gmail.readonly"** — Hermes was re-authorized with narrower
-  scope. Re-run Hermes auth.
+- **"No Google OAuth token found"** — the plugin hasn't been set up on this
+  machine. Direct the user to the plugin's README: run
+  `scripts/setup_auth.py` for a one-time browser-based OAuth flow, or set
+  `$GMAIL_ATTACHMENTS_TOKEN` to point at an existing token file, or install
+  Hermes and let it authorize Google. Don't try to fix it yourself — it
+  requires browser interaction.
+- **"token lacks gmail.readonly"** — The token was issued with narrower
+  scopes than this plugin needs. Tell the user to re-run setup with
+  `gmail.readonly` requested.
 - **"No attachments on message"** — The message you picked doesn't actually
   have attachments (rare with `has:attachment` auto-applied, but possible if
   the user passes a custom query that overrides it).
